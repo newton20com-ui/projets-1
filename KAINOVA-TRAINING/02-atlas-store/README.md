@@ -1,98 +1,53 @@
-# Atlas Store — Kainova Training / Projet 02
+# Atlas Store — Kainova Training · Projet 02
 
-**Statut au 23 novembre 2026 : backend Supabase dédié créé et API déployée ; boutique GitHub/Vercel reliée au serveur.** La création du premier compte administrateur et les vérifications de commande en conditions réelles restent à effectuer avant toute utilisation commerciale.
+> **État au 9 décembre 2026 : migration du backend de Supabase vers Neon en cours. La boutique sur Vercel fonctionne provisoirement en mode laboratoire local.** Ne pas la présenter comme une boutique commerciale avec commandes serveur opérationnelles.
 
-- Site public : https://projets-1-02-atlas-store.vercel.app/
-- Administration sécurisée : https://projets-1-02-atlas-store.vercel.app/admin.html (compte Supabase autorisé nécessaire)
-- Laboratoire indépendant, sans authentification ni serveur : https://projets-1-02-atlas-store.vercel.app/admin.html?lab=1
-- Boutique laboratoire : https://projets-1-02-atlas-store.vercel.app/?lab=1#/catalogue
-- Supabase dédié : projet `bdcayckhcoejmmphivhp` ; organisation « Olivia » ; distinct de toute autre application.
+## Accès aux interfaces
 
-Les **16 références initiales** sont étiquetées `[TEST]` et rendues commandables pour les essais techniques, avec faux stocks et prix. Les commandes en mode serveur, si confirmées, sont enregistrées réellement dans PostgreSQL ; **elles ne constituent ni ventes commerciales, ni paiements, ni obligations de livrer**. N'utilisez que des coordonnées fictives et aucune information privée pour les essais.
+- Boutique : https://projets-1-02-atlas-store.vercel.app/
+- Administration locale : https://projets-1-02-atlas-store.vercel.app/admin.html
+- Laboratoire explicite : https://projets-1-02-atlas-store.vercel.app/admin.html?lab=1
 
-## Deux modes à ne pas confondre
+Le laboratoire n'exige aucun mot de passe car **il ne s'agit pas d'une administration privée** : ses données (produits, catégories, panier, commandes d'essai, stocks) sont enregistrées uniquement dans ce navigateur par `localStorage`. Utiliser seulement des coordonnées fictives. Pas de paiement ni de livraison réelle. Les essais ne sont pas partagés entre appareils.
 
-**Boutique connectée (URL habituelle).** Le catalogue, les variantes et les stocks proviennent de Supabase ; le panier reste local puis le serveur revalide la commande et décrémente les stocks si la création réussit. Une commande ne doit jamais être annoncée comme validée sans réponse positive du serveur. L'administration exige une connexion Supabase Auth et une entrée dans la table `atlas_admins`.
+## Migration Neon — progression vérifiée
 
-**Laboratoire local (`?lab=1`).** Le catalogue, les commandes et l'administration fonctionnent uniquement dans `localStorage`. Il ne nécessite pas de compte et permet de tout explorer sans toucher à PostgreSQL. Ce mode **n'est pas sécurisé** et ne doit jamais contenir de données réelles. Les modifications effectuées dans ce mode ne se retrouvent pas dans l'administration serveur.
+**Neon créé et configuré** dans une organisation existante du plugin Neon, sur un projet **distinct de `entra`** :
 
-## Activer le premier administrateur
+- Projet : `falling-glade-11831380` ; base `atlas_store` ; branche `production`.
+- PostgreSQL : 13 tables et RLS activé. Le rôle visiteur a uniquement les droits de lecture filtrée sur le catalogue et les paramètres publics, pas sur les commandes.
+- Données initiales importées depuis les scripts de ce dépôt : **16 produits fictifs [TEST], 4 catégories, 31 variantes et 32 images référencées**. Aucun historique de commande importé par le seed.
+- Neon Managed Better Auth, Data API et un bucket d'images `atlas-products` activés. Inscription publique désactivée, vérification d'adresse email exigée.
+- Les scripts sont dans `neon/migrations/` et `neon/seed.sql`.
 
-1. Dans le projet [Supabase Atlas — Auth / Users](https://supabase.com/dashboard/project/bdcayckhcoejmmphivhp/auth/users), utilisez **Add user → Send invitation** avec votre adresse email personnelle, ou créez votre utilisateur de façon sécurisée depuis le tableau de bord. **Ne partagez jamais de mot de passe dans ce dépôt ni dans le chat.**
-2. Après création, le propriétaire doit autoriser explicitement cet utilisateur dans `public.atlas_admins` en utilisant son UUID depuis Supabase (aucune promotion automatique des comptes inscrits).
-3. Connectez-vous à `/admin.html` avec ce compte. Les autres utilisateurs authentifiés restent refusés par l'API.
+**Non encore réalisé / non validé :** API Neon sécurisée de création/suivi de commande, auth du premier administrateur, CRUD complet connecté, téléversement d'images, tests d'intégration dans le navigateur et bascule du site Vercel vers Neon. Le catalogue Neon existe mais **n'est pas encore la source de données du site en production**.
 
-L'invitation, la vérification des emails et les tests complets d'authentification restent à réaliser. Les notifications par email de commande requièrent aussi une configuration de fournisseur dédiée.
+L'ancienne URL et clé publique Supabase ont été retirées de `js/config.js` sur `main`, afin de ne pas laisser la boutique dépendre du projet Supabase qui est inactif. Les fichiers techniques `supabase/` restent dans l'historique/code source pendant la migration mais ne sont plus exécutés par défaut. **Le projet Supabase Atlas n'a pas été supprimé définitivement** ; l'intégration Supabase disponible ne propose pas l'opération de suppression d'un projet.
 
-## Objectif produit
+Voir [le journal détaillé](docs/NEON_MIGRATION.md).
 
-Boutique d'accessoires technologiques en FCFA, destinée à un commerçant pilote : boutique publique, catalogue administrable, variantes, photos, stocks, panier local, enregistrement sécurisé de commandes sans paiement en ligne, suivi par lien secret et tableau de bord privé. Il n'y a **ni paiement en ligne, ni confirmation de paiement fictive**.
+## Objectif pédagogique
 
-## Technologies
+Apprendre progressivement à construire une application e-commerce interactive : manipulation du DOM, événements, tableaux et objets, recherche, filtres combinés, tri, variantes, panier, calculs en FCFA, sauvegarde locale, états vides, gestion d'erreurs et, dans cette évolution, notions de base de données, autorisations et API.
 
-- **Frontend** : HTML5 / CSS3 / JavaScript natif. Il conserve l'identité d'Atlas Store.
-- **Serveur** : Supabase Edge Function `atlas-api` (Deno, sans framework serveur).
-- **Base** : PostgreSQL Supabase, migrations SQL versionnées.
-- **Authentification** : Supabase Auth pour les comptes administrateurs invités manuellement ; vérification de l'identité **et** de l'autorisation côté serveur.
-- **Images** : Supabase Storage, bucket isolé `atlas-products`, JPG / PNG / WebP / AVIF, 5 Mo maximum.
-- **Commande** : fonction SQL transactionnelle, prix calculés en entiers FCFA côté serveur, stock revalidé et décrémenté atomiquement, identifiant d'idempotence et lien de suivi à jeton expirant.
-- **Notifications** : email Resend optionnel, enregistré en journal ; un échec ne supprime jamais une commande. Un bouton WhatsApp de contact peut être ajouté depuis les paramètres, sans annoncer l'envoi d'un message automatique.
+## Structure
 
-## Dossiers importants
-
-| Emplacement | Rôle |
+| Fichiers | Responsabilité |
 | --- | --- |
-| `index.html`, `css/style.css`, `js/app.js` | Vues publiques, accueil, catalogue, panier, checkout et suivi |
-| `js/products.js` | Catalogue DEMO d'origine conservé hors connexion backend |
-| `js/live-catalog.js` | Transformation des données API en objets attendus par l'interface |
-| `js/api.js`, `js/config.js` | Appels serveur, login admin, clés **publiques seulement** |
-| `js/cart.js`, `js/storage.js` | Panier et `localStorage`, validation locale conservée |
-| `admin.html`, `css/admin.css`, `js/admin.js` | Interface privée administrateur (identité, catalogue, commandes, catégories, paramètres, images) |
-| `supabase/migrations/` | Tables, contraintes, RLS, functions transactionnelles |
-| `supabase/seed.sql`, `supabase/generate-seed.mjs` | Import reproductible des **16 produits fictifs initialement en brouillon** |
-| `supabase/functions/atlas-api/` | API serveur, commandes et vérification admin |
-| `docs/` | Architecture, données, déploiement, sécurité, opérations, pédagogie et résultats de test |
+| `index.html`, `css/style.css`, `js/app.js` | Interfaces publiques, navigation, catalogue, panier et formulaires |
+| `admin.html`, `css/admin.css`, `js/admin.js` | Administration locale actuelle, future authentification |
+| `js/products.js`, `js/catalog.js` | Jeu de démonstration et moteur de filtrage |
+| `js/lab-store.js`, `js/cart.js`, `js/storage.js` | Opérations du laboratoire, panier et persistance locale |
+| `js/api.js`, `js/live-catalog.js`, `js/config.js` | Interface de communication, actuellement en attente de bascule Neon |
+| `neon/migrations/`, `neon/seed.sql` | Schéma, politiques SQL et jeu de données Neon versionnés |
+| `supabase/` | Ancienne implémentation, conservée provisoirement pour référence de migration |
+| `tests/` | Tests métier et d'interfaces simulées |
+| `docs/` | Cahier technique, modèles de données, sécurité, apprentissage, historique de migration |
 
-## Comportement serveur et données tests
+## Déploiement et limites
 
-`js/config.js` contient exclusivement l'URL du projet Supabase Atlas et sa **clé publique publishable**. La clé privilégiée du serveur ne se trouve pas dans GitHub ni dans le navigateur.
+Vercel déploie `KAINOVA-TRAINING/02-atlas-store` sur la branche `main` du dépôt `newton20com-ui/projets-1`. Le Projet 01 `01-nova-studio` doit rester intact.
 
-Le panier est local au navigateur ; lors du checkout, l'API recalcule les prix, valide la disponibilité et transmet l'opération à une fonction SQL transactionnelle. Les liens de suivi ont des jetons non prévisibles et une expiration. En cas d'échec réseau, aucune réussite de commande ne doit être annoncée.
+**Ne pas activer de véritables ventes** avant la validation du backend Neon, de l'authentification, des commandes concurrentes, des calculs et des droits d'accès. Aucune information client réelle ne doit être entrée pendant ces essais.
 
-Les 16 produits fictifs ont d'abord été importés en brouillon par `supabase/seed.sql`, puis **activés explicitement comme références [TEST]** dans la base Atlas créée le 23 novembre 2026. Cette activation est un choix pédagogique du propriétaire et n'est **pas** une preuve que les références et leurs stocks sont réels. Les images sont illustratives.
-
-## Lancer localement
-
-Pour consulter la démo : ouvrir `index.html` avec un serveur statique local (par exemple l'extension Live Server dans VS Code, sans compilation). Un navigateur bloquant `file://` pour les modules ES doit passer par un serveur statique.
-
-Pour l'administration : `/admin.html` nécessite un utilisateur Supabase autorisé ; `/admin.html?lab=1` ouvre un laboratoire local sans identifiants.
-
-Les tests de logique existants s'exécutent avec Node.js :
-
-```bash
-node tests/test_logic.mjs
-node tests/test_render.mjs
-node tests/test_upgrade.mjs
-node tests/test_api_mock.mjs
-node supabase/generate-seed.mjs
-```
-
-Ces tests ne remplacent pas les tests réels contre une base SQL et le navigateur. **La migration Supabase et l'API sont déployées, mais un parcours de commande complet via un vrai navigateur et un utilisateur administrateur n'a pas encore été vérifié.**
-
-## Déploiement Vercel
-
-Le projet Vercel Atlas existant utilise le dossier `KAINOVA-TRAINING/02-atlas-store` sur `main`. La publication du Projet 01 Nova Studio reste indépendante. Les secrets d'API restent dans Supabase, jamais dans `js/config.js`.
-
-Pour la procédure complète : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Pour les incidents : [docs/OPERATIONS.md](docs/OPERATIONS.md).
-
-## Limites et garde-fous
-
-- **La base Atlas dédiée existe**, mais les 16 références actuellement publiées sont des articles de TEST, pas des articles commerciaux. L'utilisation réelle exige des produits exacts et des tests de bout en bout.
-- Les photos de démonstration provenant de banques d'images ne prouvent pas l'existence du modèle, de sa marque ou de son stock.
-- Aucune transaction de carte ni de mobile money ; les paiements sont hors ligne, statut initial `unpaid`.
-- Aucun administrateur inscrit automatiquement. Un opérateur doit être invité par le propriétaire Supabase et explicitement autorisé.
-- L'URL de suivi est privée, expire après 30 jours et ne remplace pas une authentification client générale.
-- Le CSV exporté par l'administrateur contient des données personnelles : le conserver de manière sécurisée.
-- Les validations juridiques, emails vérifiés, sauvegardes, frais de services et tests réels sont nécessaires avant de recevoir des commandes de vrais clients.
-
-**Ce que l'utilisateur doit comprendre après ce projet** est détaillé dans [docs/LEARNING.md](docs/LEARNING.md), avec les endroits précis où chaque notion apparaît et des moyens de l'observer sans écrire de code.
+Le [cahier des charges de l'évolution](PROJECT_02_ATLAS_STORE_UPGRADE.md) reste l'objectif cible ; la documentation des anciens services doit être lue comme historique tant que la migration n'est pas finalisée.
