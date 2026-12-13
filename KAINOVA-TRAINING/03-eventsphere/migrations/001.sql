@@ -1,0 +1,18 @@
+BEGIN;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE, name text NOT NULL, password text, created timestamptz DEFAULT now());
+CREATE TABLE sessions(key text PRIMARY KEY, uid uuid REFERENCES users, expires timestamptz NOT NULL);
+CREATE TABLE limits(key text PRIMARY KEY, hits int NOT NULL, expires timestamptz NOT NULL);
+CREATE TABLE images(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), content bytea NOT NULL);
+CREATE TABLE events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner uuid NOT NULL REFERENCES users, slug text UNIQUE NOT NULL, title text NOT NULL, description text NOT NULL, category text NOT NULL, image text NOT NULL, city text NOT NULL, address text NOT NULL, online boolean NOT NULL, starts timestamptz NOT NULL, ends timestamptz NOT NULL CHECK(ends>starts), zone text NOT NULL, capacity integer NOT NULL CHECK(capacity>0), agenda text NOT NULL, conditions text NOT NULL, demo boolean DEFAULT false, state text NOT NULL DEFAULT 'draft' CHECK(state IN ('draft','live','cancelled','archived')),created timestamptz DEFAULT now(), updated timestamptz DEFAULT now());
+CREATE INDEX upcoming ON events(state,starts);
+CREATE INDEX organizers ON events(owner);
+CREATE TABLE types(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event uuid REFERENCES events NOT NULL, name text NOT NULL, capacity int NOT NULL CHECK(capacity>0), active boolean NOT NULL, position int NOT NULL, UNIQUE(event,id));
+CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event uuid NOT NULL REFERENCES events, kind uuid NOT NULL, FOREIGN KEY(event,kind) REFERENCES types(event,id),name text NOT NULL,email text NOT NULL, request text UNIQUE NOT NULL, ref text UNIQUE NOT NULL, token text UNIQUE NOT NULL, state text DEFAULT 'valid' NOT NULL CHECK(state IN ('valid','used','cancelled')),created timestamptz DEFAULT now(),used timestamptz, CHECK((state='used')=(used IS NOT NULL)));
+CREATE UNIQUE INDEX participant ON bookings(event,lower(email)) WHERE state!='cancelled';
+CREATE INDEX by_type ON bookings(kind);
+CREATE TABLE staff(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),event uuid REFERENCES events NOT NULL, uid uuid REFERENCES users NOT NULL, UNIQUE(event,uid));
+CREATE TABLE logs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor uuid REFERENCES users, event uuid REFERENCES events, booking uuid REFERENCES bookings, action text NOT NULL, created timestamptz DEFAULT clock_timestamp());
+CREATE INDEX history ON logs(event,created DESC);
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+COMMIT;

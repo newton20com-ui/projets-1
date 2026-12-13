@@ -1,0 +1,55 @@
+<%const stateOf=x=>({live:x.ends<=new Date()?'Terminé':'Publié',draft:'Brouillon',cancelled:'Annulé',archived:'Archivé'})[x.state],now=new Date(),stamp=d=>d.toLocaleString('fr-FR',{timeZone:e.zone})%>
+<%if(page==='espace'){const live=events.filter(x=>x.state==='live'&&x.ends>now),future=live.filter(x=>x.starts>now),sum=(a,k)=>a.reduce((s,x)=>s+x[k],0)%>
+<div class="between"><h1>Bonjour, <%=user.name%></h1><button class="light" data-op="logout">Déconnexion</button></div>
+<div class="grid stats"><%for(const [k,v] of Object.entries({'Événements':events.length,'Publiés':live.length,'À venir':future.length,'Inscriptions actives':sum(events,'booked'),'Places libres':sum(future,'capacity')-sum(future,'booked'),'Entrées':sum(events,'arrived')})){%><div><small><%=k%></small><h2><%=v%></h2></div><%}%></div>
+<div class="between heading"><h2>Mes événements</h2><a class="btn" href="/nouveau">+ Créer</a></div>
+<%if(!events.length){%><p>Créez votre premier événement pour ouvrir les inscriptions.</p><%}%>
+<%for(const x of events){%><a class="between line" href="/gestion/<%=x.slug%>"><div><b><%=x.title%></b><br><small><%=date(x)%> · <%=stateOf(x)%> · <%=x.booked%>/<%=x.capacity%></small></div>Gérer →</a><%}%>
+<section class="box"><h2>Contrôle des entrées</h2><p>Transmettez votre code de compte à l’organisateur. Une fois autorisé, actualisez cette page.</p><button class="light" data-copy="<%=user.id%>">Copier mon code</button>
+<%for(let x of team){%><a class="line between" href="/controle/<%=x.slug%>"><%=x.title%> →</a><%}%></section>
+<%}else{%><a href="/espace">← Mon espace</a>
+<%if(['nouveau','modifier'].includes(page)){%>
+<div class="editor"><h1><%=e?'Modifier':'Créer'%> un événement</h1>
+<%if(e?.booked){%><p>Des billets existent. Seuls l’image, la description, le programme et les quotas peuvent être ajustés. Les catégories déjà réservées gardent leur nom.</p><%}%>
+<form method="post" data-op="save" class="box">
+<label>Titre<input name="title" minlength="3" maxlength="100" value="<%=e?.title%>" required></label>
+<label>Description<textarea name="description" required maxlength="5000"><%=e?.description%></textarea></label>
+<label>Catégorie<select name="category"><%for(let x in cats){%><option <%=x===e?.category?'selected':''%>><%=x%></option><%}%></select></label>
+<label>Couverture · JPG, PNG ou WebP, 2 Mo maximum<input type="file" name="image" accept="image/jpeg,image/png,image/webp" <%=e?'':'required'%>></label>
+<div class="pair"><%for(const k of ['starts','ends']){%><label><%=k==='starts'?'Début':'Fin'%><input required type="datetime-local" name="<%=k%>" value="<%=e?date(e,"yyyy-MM-dd'T'HH:mm",k):''%>"></label><%}%></div>
+<label>Fuseau horaire<select name="zone"><%for(let z of zones){%><option <%=z===(e?.zone||'Africa/Ouagadougou')?'selected':''%>><%=z%></option><%}%></select></label>
+<div class="pair"><label>Format<select name="mode"><option value="local">Présentiel</option><option value="online" <%=e?.online?'selected':''%>>En ligne</option></select></label><label>Ville<input name="city" value="<%=e?.city%>"></label></div>
+<label>Adresse ou lien HTTPS de réunion<input name="address" value="<%=e?.address%>" required></label>
+<label>Programme<textarea name="agenda" required maxlength="3000"><%=e?.agenda%></textarea></label>
+<label>Conditions d’inscription<textarea name="conditions" required maxlength="2000"><%=e?.conditions||'Une place par personne. Présentez votre billet à l’entrée.'%></textarea></label>
+<label>Capacité totale<input type="number" required name="capacity" min="1" max="999999" value="<%=e?.capacity||50%>"></label>
+<h3>Billets gratuits</h3><small>La capacité totale reste prioritaire sur chaque quota.</small>
+<div id="types"><%for(let t of items.length?items:[{name:'Admission générale',capacity:50,active:true}]){%><div class="kind" data-id="<%=t.id%>"><label>Nom<input required maxlength="60" value="<%=t.name%>"></label><label>Quota<input type="number" required min="1" max="999999" value="<%=t.capacity%>"></label><label class="tick"><input type="checkbox" <%=t.active?'checked':''%>> Active</label></div><%}%></div>
+<button type="button" id="add" class="light">+ Ajouter une catégorie</button><button><%=e?'Enregistrer les modifications':'Enregistrer le brouillon'%></button>
+</form></div>
+<%}else if(page==='gestion'){%>
+<h1><%=e.title%></h1><p><%=stateOf(e)%> · <%=date(e)%> · <%=e.zone%></p>
+<div class="row">
+<%if(['draft','live'].includes(e.state)&&e.starts>now){%><a class="btn light" href="/modifier/<%=e.slug%>">Modifier</a><%}%>
+<%if(e.state==='draft'){%><button data-op="state" data-state="live">Publier</button><%}%>
+<%if(e.state==='live'&&e.ends>now){%><a class="btn" href="/controle/<%=e.slug%>">Contrôler les entrées</a><a href="/evenement/<%=e.slug%>">Fiche publique ↗</a>
+<%if(!e.booked&&e.starts>now){%><button class="light" data-op="state" data-state="draft">Dépublier</button><%}%>
+<button class="danger" data-op="state" data-state="cancelled" data-confirm="Annuler l’événement et invalider les billets restants ?">Annuler l’événement</button>
+<%}else if(e.state!=='archived'){%><button class="light" data-op="state" data-state="archived" data-confirm="Archiver définitivement ?">Archiver</button><%}%></div>
+<section class="box"><h2><%=e.booked%> / <%=e.capacity%> inscrits · <%=e.arrived%> entrées</h2>
+<%for(let t of items){%><p><%=t.name%> · <%=t.booked%>/<%=t.capacity%> <%=t.active?'':'· Inactive'%></p><%}%></section>
+<div class="between heading"><h2>Participants</h2><a href="/export/<%=e.slug%>">Exporter le CSV ↓</a></div>
+<div class="pair"><input type="search" id="find" placeholder="Nom, catégorie, référence…" aria-label="Chercher un inscrit"><select id="status" aria-label="État"><option value="">Tous les états</option><option value="valid">Confirmés</option><option value="used">Entrés</option><option value="cancelled">Annulés</option></select></div>
+<p id="none" <%=people.length?'hidden':''%>>Aucune inscription correspondante.</p>
+<%for(let b of people){%><details class="line" data-status="<%=b.state%>"><summary><b><%=b.name%></b> · <%=b.ref%> · <%=b.kind%> · <%=({valid:'Confirmée',cancelled:'Annulée',used:'Entrée validée'})[b.state]%></summary><p><%=b.email%> · Inscription le <%=stamp(b.created)%> <%=b.used?' · Entrée le '+stamp(b.used):''%></p>
+<%if(b.state==='valid'&&e.starts>now&&e.state==='live'){%><button class="danger" data-op="cancel" data-id="<%=b.id%>" data-confirm="Invalider ce billet ?">Annuler l’inscription</button><%}%></details><%}%>
+<%if(['draft','live'].includes(e.state)){%><section class="box"><h2>Équipe de contrôle</h2><p>Demandez au contrôleur de copier son code depuis « Mon espace ». Vérifiez son identité avant de lui donner accès.</p><form method="post" data-op="staff"><label>Code de compte<input name="uid" required></label><button>Autoriser le contrôle</button></form>
+<%for(let t of team){%><div class="between line"><%=t.name%> · <%=t.email%><button data-op="revoke" class="danger" data-uid="<%=t.id%>" data-confirm="Retirer l’accès ?">Révoquer</button></div><%}%></section><%}%>
+<%}else{%>
+<section class="narrow box"><small>Contrôle des entrées</small><h1><%=e.title%></h1><h3><span id="count"><%=e.arrived%></span> entrées</h3><p>Un scan valide enregistre immédiatement l’entrée.</p>
+<video muted playsinline hidden></video><button id="camera"><%-icon('scan-line')%> Scanner un billet</button>
+<label>Ou lire une image QR<input id="qrfile" type="file" accept="image/*"></label>
+<div id="result" role="status"></div>
+<form method="post" id="manual"><label>Référence manuelle<input name="code" required maxlength="12" minlength="12" autocomplete="off"></label><button class="light">Rechercher</button></form><button hidden id="admit">Valider l’entrée</button>
+<h3>Dernières entrées</h3><div id="history"><%for(let r of history){%><p><%=r.ref%> · <%=stamp(r.used)%></p><%}%></div></section>
+<%}%><%}%>

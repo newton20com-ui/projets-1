@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><%=title%> · EventSphere</title><meta name="description" content="<%=page==='evenement'?e.description.slice(0,160):'Explorez les événements de votre ville. Réservez un billet gratuit ou organisez votre propre rencontre.'%>">
+<link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script></head>
+<body data-zone="<%=e?.zone%>" data-slug="<%=e?.slug||''%>">
+<% const home=page==='home',state=x=>({live:x.ends<=new Date()?'Terminé':'Publié',draft:'Brouillon',archived:'Archivé',cancelled:'Annulé'})[x.state], labels={valid:'Confirmée',cancelled:'Annulée',used:'Entrée validée'} %>
+<header><a class="logo" href="/"><i></i>EventSphere</a>
+<nav><a href="/decouvrir"><%-icon('compass')%> Découvrir</a><a href="/#guide">Comment ça marche ?</a></nav>
+<div class="row"><a class="create" href="/nouveau"><%-icon('plus')%> Créer un événement</a><a class="btn dark" href="<%=user?'/espace':'/connexion'%>"><%-icon('circle-user-round')%> <%=user?'Mon espace':'Connexion'%></a></div></header>
+<main>
+<div id="alert" role="alert"></div>
+<%if(home||page==='decouvrir'){%>
+<%if(home){%><section class="hero"><h1>Vibrez au rythme<br><em>de votre ville.</em></h1><p>Concerts, ateliers, rencontres… trouvez votre prochaine sortie.</p>
+<%}else{%><a href="/">← Accueil</a><h1>Découvrir</h1><%}%>
+<form action="/decouvrir" class="search <%=home?'':'filters'%>">
+<label><%-icon('search')%><input aria-label="Recherche" type="search" name="q" value="<%=q%>" placeholder="Événement, artiste, thème…" maxlength="100"></label>
+<label><%-icon('map-pin')%><select name="city" aria-label="Ville"><option value="">Toutes les villes</option><%for(let x of cities){%><option <%=city===x?'selected':''%>><%=x%></option><%}%></select></label>
+<%if(!home){%><select name="category" aria-label="Catégorie"><option value="">Toutes les catégories</option><%for(let x in cats){%><option <%=category===x?'selected':''%>><%=x%></option><%}%></select><input type="date" name="day" aria-label="Jour de début" value="<%=day%>"><%}%>
+<button>Rechercher <%-icon('arrow-right')%></button></form>
+<%if(home){%></section>
+<div class="between heading"><h2>Événements à venir</h2><a href="/decouvrir">Tout voir <%-icon('arrow-right')%></a></div>
+<div class="chips"><a class="active" href="/decouvrir"><%-icon('layers')%> Tous</a><%for(let x in cats){%><a href="/decouvrir?category=<%=encodeURIComponent(x)%>"><%-icon(cats[x])%> <%=x%></a><%}%></div>
+<%}else{%><div class="between heading"><h2><%=events.length%> résultat<%=events.length===1?'':'s'%></h2><a href="/decouvrir">Réinitialiser</a></div><%}%>
+<div class="grid"><%for(let [i,x] of events.slice(0,home?6:events.length).entries()){%>
+<a class="card" href="/evenement/<%=x.slug%>"><div class="cover"><img loading="<%=i<3?'eager':'lazy'%>" src="<%=x.image%>" alt=""><div class="date"><b><%=date(x,'dd')%></b><%=date(x,'LLL').replace('.','')%></div><span><%=x.booked>=x.capacity?'Complet':'Gratuit'%></span></div>
+<div class="copy"><small><%=x.category%> · <%=date(x,'ccc HH:mm')%></small><h3><%=x.title%></h3><div class="row muted"><%-icon('map-pin')%><%=x.city%><%=x.demo?' · Démo':''%></div></div></a>
+<%}%></div>
+<%if(!events.length){%><section class="box"><h3>Aucun événement à afficher</h3><p>Essayez une autre ville ou changez de date.</p><a href="/decouvrir">Tous les événements →</a></section><%}%>
+<%if(home){%><section id="guide"><h2>Comment ça marche ?</h2><div class="grid"><%for(let [i,t,d] of [['compass','Explorez','Choisissez une date, une ville et une activité.'],['ticket','Réservez gratuitement','Indiquez votre nom et votre e-mail, sans créer de compte.'],['scan-line','Présentez votre billet','Gardez le lien privé et montrez le QR code à l’entrée.']]){%><div><%-icon(i)%><h3><%=t%></h3><p><%=d%></p></div><%}%></div></section>
+<section class="between call"><h2>À vous de réunir du monde.</h2><a class="btn dark" href="/nouveau">Créer un événement <%-icon('arrow-up-right')%></a></section><%}%>
+<%}else if(page==='evenement'){const available=items.filter(t=>t.active&&t.capacity>t.booked),free=Math.min(e.capacity-e.booked,available.reduce((n,t)=>n+t.capacity-t.booked,0))%>
+<div class="between"><a href="/decouvrir">← Découvrir</a><button class="light" data-copy="url"><%-icon('share-2')%> Copier le lien</button></div>
+<div class="split"><article><img class="banner" src="<%=e.image%>" alt="Couverture de <%=e.title%>"><small><%=e.category%> <%=e.demo?'· Démonstration fictive':''%></small>
+<h1><%=e.title%></h1><p>Par <%=e.organizer%></p><p class="pre"><%=e.description%></p><h3>Programme</h3><p class="pre"><%=e.agenda%></p><h3>Conditions</h3><p class="pre"><%=e.conditions%></p></article>
+<aside class="box"><h3><%-icon('calendar-days')%> <%=date(e)%></h3><p>Fin le <%=date(e,'dd/MM à HH:mm','ends')%> · <%=e.zone%></p>
+<strong><%-icon('map-pin')%> <%=e.city%></strong><p><%=e.online?'Lien sur le billet privé':e.address%></p>
+<%if(free&&e.starts>new Date()){%><h3>Gratuit · <%=free%> place(s)</h3><form method="post" data-op="reserve">
+<label>Billet<select name="kind"><%for(let t of available){%><option value="<%=t.id%>"><%=t.name%> (<%=Math.min(free,t.capacity-t.booked)%>)</option><%}%></select></label>
+<label>Nom complet<input required name="name" minlength="2" maxlength="100" autocomplete="name"></label>
+<label>Adresse e-mail<input name="email" required type="email" autocomplete="email"></label>
+<label class="tick"><input type="checkbox" name="consent" required><span>J’accepte la <a href="/confidentialite" target="_blank">politique de confidentialité</a>.</span></label>
+<button>Réserver ma place <%-icon('ticket')%></button><small>Un billet par e-mail. Conservez le lien affiché après inscription. Aucun e-mail ne sera envoyé.</small></form>
+<%}else{%><h3><%=e.starts<=new Date()?'Inscriptions closes':'Aucune place disponible'%></h3><%}%></aside></div>
+<%}else if(page==='connexion'){%>
+<div class="narrow box"><small>Organisateurs et contrôleurs</small><h1 id="authTitle">Connexion</h1><form method="post" data-op="auth"><label hidden id="newName">Nom public<input name="name" maxlength="80"></label>
+<label>Adresse e-mail<input required type="email" name="email" autocomplete="username"></label><label>Mot de passe · 12 caractères minimum<input type="password" required minlength="12" maxlength="128" name="password" autocomplete="current-password"></label><button>Se connecter</button></form>
+<button class="light" id="switch">Créer un compte</button><p>Pour réserver une place, <a href="/decouvrir">choisissez un événement</a> sans compte.</p></div>
+<%}else if(page==='billet'){%>
+<section class="narrow box pass" id="ticket" aria-live="polite">Vérification du billet…</section>
+<%}else if(page==='confidentialite'){%>
+<article class="narrow"><h1>Confidentialité</h1><p>EventSphere est une application pédagogique. Pour un essai, utilisez un nom fictif et une adresse en @example.org. Vos informations sont enregistrées dans PostgreSQL sur Neon et traitées par le serveur Vercel.</p><p>Le nom et l’adresse e-mail servent à gérer les réservations et à éviter les doublons. L’organisateur peut les consulter et les exporter. Les contrôleurs voient le nom au contrôle, la référence et l’état de l’entrée. La caméra décode les images sur votre appareil.</p><p>Gardez le lien privé. Toute personne qui le détient peut consulter le billet et l’annuler avant le début si vous ne l’avez pas utilisé. Les annulations restent dans l’historique. Il n’y a pas de suppression automatique des inscriptions. Pour une correction ou une suppression, adressez-vous à l’organisateur qui vous a transmis le lien.</p><p>Un cookie de session de douze heures identifie les comptes connectés. La clé de reprise d’une réservation en attente reste dans l’onglet jusqu’à confirmation ou fermeture.</p></article>
+<%}else{%><%-include('space')%><%}%>
+</main><footer><a class="logo" href="/"><i></i>EventSphere</a><a href="/decouvrir">Découvrir</a><a href="/confidentialite">Confidentialité</a><a href="/espace">Espace organisateur</a><small>Kainova Training · Projet 03</small></footer></body></html>
