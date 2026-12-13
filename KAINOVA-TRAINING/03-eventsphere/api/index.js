@@ -20,7 +20,7 @@ const {
   types,
 } = require("../domain");
 const pool = new (require("pg").Pool)({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: process.env.DATABASE_URL?.replace("sslmode=require", "sslmode=verify-full"),
   max: 4,
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 5000,
@@ -37,6 +37,7 @@ const derive = (p, s) =>
   });
 const icons = require("../icons.json");
 const icon = (k) => icons[k] || "";
+app.engine("ejs", require("ejs").renderFile);
 app.set("views", path.join(__dirname, "../views")).set("view engine", "ejs");
 app.use(
   require("helmet")({
